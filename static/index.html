@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeVILAS — Medical AGI Research Prototype</title>
+<style>
+body{font-family:Inter,system-ui,Arial,sans-serif;margin:0;background:#07111f;color:#eaf2ff}
+.wrap{max-width:1100px;margin:auto;padding:32px 20px}
+.card{background:#0d1d33;border:1px solid #1e3a5f;border-radius:18px;padding:22px;margin:18px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+label{display:block;margin:12px 0}input[type=range]{width:100%}
+button{background:#22c55e;color:#04120a;border:0;padding:14px 22px;border-radius:12px;font-weight:800;cursor:pointer}
+.badge{display:inline-block;background:#12365f;padding:6px 10px;border-radius:999px;margin:4px}
+pre{white-space:pre-wrap;background:#050b14;padding:16px;border-radius:12px;overflow:auto}
+.warn{color:#fbbf24}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>MeVILAS</h1>
+<p><strong>Medical Evidence, Vision and Intelligent Learning Assessment System</strong></p>
+<p>Weak-signal mapping across blood tests, imaging, symptoms, history and vitals — with multi-outcome RL, council voting and explainable AI.</p>
+<p class="warn">Research prototype with simulated logic only. Not for diagnosis or treatment. Doctor review required.</p>
+
+<div class="card">
+<h2>Simulated patient clues</h2>
+<div class="grid" id="sliders"></div>
+<button onclick="assess()">Run MeVILAS Assessment</button>
+</div>
+
+<div class="card">
+<h2>Result</h2>
+<div id="summary">Move the sliders and run assessment.</div>
+<pre id="output"></pre>
+</div>
+</div>
+<script>
+const clues=[
+['blood_biomarker_shift','Blood biomarker shift',0.72],
+['imaging_abnormality','X-ray / imaging abnormality',0.64],
+['symptom_burden','Symptom burden',0.58],
+['family_history','Family history',0.70],
+['age_risk','Age risk',0.45],
+['vital_instability','Vital instability',0.30],
+['longitudinal_worsening','Worsening over time',0.66]
+];
+const box=document.getElementById('sliders');
+clues.forEach(([id,label,val])=>{
+  const d=document.createElement('div');
+  d.innerHTML=`<label>${label}: <span id="${id}_v">${val}</span><input id="${id}" type="range" min="0" max="1" step="0.01" value="${val}"></label>`;
+  box.appendChild(d);
+  d.querySelector('input').addEventListener('input',e=>document.getElementById(id+'_v').textContent=e.target.value);
+});
+async function assess(){
+  const payload={clues:{},protective:{protective_lifestyle:0.35}};
+  clues.forEach(([id])=>payload.clues[id]=Number(document.getElementById(id).value));
+  const res=await fetch('/api/assess',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const data=await res.json();
+  document.getElementById('summary').innerHTML=
+    `<span class="badge">Risk: ${data.risk_band} (${data.risk_probability})</span>`+
+    `<span class="badge">Uncertainty: ${data.uncertainty}</span>`+
+    `<span class="badge">Elected: ${data.elected_action.name}</span>`+
+    `<p>${data.explanation.summary}</p><p>${data.explanation.why_this_action}</p>`;
+  document.getElementById('output').textContent=JSON.stringify(data,null,2);
+}
+assess();
+</script>
+</body>
+</html>
